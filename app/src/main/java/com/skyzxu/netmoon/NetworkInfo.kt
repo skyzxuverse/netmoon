@@ -22,8 +22,11 @@ private fun fetchIpInfo(): IpInfo {
     val con = URL("https://ipwho.is/").openConnection() as HttpURLConnection
     con.connectTimeout = 10000
     con.readTimeout = 10000
+    con.setRequestProperty("User-Agent", "Mozilla/5.0 (Android) NetMoon")
+    con.setRequestProperty("Accept", "application/json")
+    check(con.responseCode == 200) { "HTTP ${con.responseCode}" }
     val json = JSONObject(con.inputStream.bufferedReader().use { it.readText() })
-    check(json.optBoolean("success"))
+    check(json.optBoolean("success")) { json.optString("message", "ditolak server") }
     val net = json.getJSONObject("connection")
     val location = listOf("city", "region", "country")
         .map { json.optString(it) }.filter { it.isNotBlank() }.joinToString(", ")
@@ -37,17 +40,17 @@ private fun fetchIpInfo(): IpInfo {
 fun NetworkInfoCard() {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
     fun load() {
         busy = true
-        failed = false
+        error = ""
         scope.launch {
             try {
                 lastInfo = withContext(Dispatchers.IO) { fetchIpInfo() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                failed = true
+                error = e.message ?: e.javaClass.simpleName
             }
             busy = false
         }
@@ -69,7 +72,7 @@ fun NetworkInfoCard() {
             } else if (!busy) {
                 Button(onClick = { load() }) { Text("Cek") }
             }
-            if (failed) Text("Gagal cek, coba lagi", color = MaterialTheme.colorScheme.error)
+            if (error.isNotEmpty()) Text("Gagal cek: $error", color = MaterialTheme.colorScheme.error)
         }
     }
 }
