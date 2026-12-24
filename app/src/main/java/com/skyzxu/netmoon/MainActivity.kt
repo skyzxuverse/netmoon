@@ -36,8 +36,14 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        themeMode = prefs(this).getInt("theme", 0)
         setContent {
-            val dark = isSystemInDarkTheme()
+            val dark = when (themeMode) { 1 -> false; 2 -> true; else -> isSystemInDarkTheme() }
+            SideEffect {
+                val bars = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+                bars.isAppearanceLightStatusBars = !dark
+                bars.isAppearanceLightNavigationBars = !dark
+            }
             val colors = when {
                 Build.VERSION.SDK_INT >= 31 ->
                     if (dark) dynamicDarkColorScheme(this) else dynamicLightColorScheme(this)
@@ -72,7 +78,7 @@ fun App() {
                 if (tick++ % 5 == 0) {
                     allowed = hasUsageAccess(context)
                     if (allowed) withContext(Dispatchers.IO) {
-                        queryUsage(context, startOfDay()) to queryUsage(context, startOfMonth())
+                        queryUsage(context, startOfDay()) to queryUsage(context, startOfMonth(context))
                     }.let { today = it.first; month = it.second }
                 }
                 delay(1000)
@@ -94,20 +100,19 @@ fun App() {
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text("NetMoon", style = MaterialTheme.typography.headlineMedium)
-            IconButtonCustom()
-            NotificationSwitch()
             ElevatedCard(
                 Modifier.fillMaxWidth(),
                 colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
             ) {
                 Column(Modifier.padding(20.dp)) {
                     Text("Download")
-                    Text("${formatBytes(down)}/s", style = MaterialTheme.typography.displayMedium)
-                    Text("Upload ${formatBytes(up)}/s", style = MaterialTheme.typography.titleMedium)
+                    Text("${formatSpeed(context, down)}", style = MaterialTheme.typography.displayMedium)
+                    Text("Upload ${formatSpeed(context, up)}", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(16.dp))
                     SpeedGraph(history)
                 }
             }
+            NetworkInfoCard()
             if (!allowed) {
                 Text("Untuk melihat pemakaian kuota, aktifkan Akses Penggunaan buat NetMoon.")
                 Button(onClick = {
@@ -115,7 +120,7 @@ fun App() {
                 }) { Text("Buka pengaturan") }
             } else {
                 UsageCard("Hari ini", today)
-                UsageCard("Bulan ini", month)
+                UsageCard("Periode ini", month)
                 OutlinedTextField(
                     value = quota,
                     onValueChange = {

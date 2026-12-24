@@ -29,7 +29,8 @@ import java.net.URL
 fun Root() {
     var tab by remember { mutableIntStateOf(0) }
     val tabs = listOf("Monitor" to Icons.Filled.Home, "Speed test" to Icons.Filled.PlayArrow,
-        "Aplikasi" to Icons.Filled.List)
+        "Aplikasi" to Icons.Filled.List,
+        "Pengaturan" to Icons.Filled.Settings)
     Scaffold(bottomBar = {
         NavigationBar {
             tabs.forEachIndexed { i, (name, icon) ->
@@ -42,7 +43,8 @@ fun Root() {
             when (tab) {
                 0 -> App()
                 1 -> SpeedTest()
-                else -> TopApps()
+                2 -> TopApps()
+                else -> SettingsScreen()
             }
         }
     }
@@ -55,6 +57,7 @@ fun NotificationSwitch() {
     fun start() {
         c.startForegroundService(Intent(c, SpeedService::class.java))
         on = true
+        prefs(c).edit().putBoolean("notifOn", true).apply()
     }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         if (it) start()
@@ -62,7 +65,7 @@ fun NotificationSwitch() {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text("Notifikasi kecepatan", Modifier.weight(1f))
         Switch(checked = on, onCheckedChange = {
-            if (!it) { c.stopService(Intent(c, SpeedService::class.java)); on = false }
+            if (!it) { c.stopService(Intent(c, SpeedService::class.java)); on = false; prefs(c).edit().putBoolean("notifOn", false).apply() }
             else if (Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS)
             else start()
         })
@@ -183,7 +186,7 @@ fun TopApps() {
         list = withContext(Dispatchers.IO) {
             try {
                 appUsage(c, if (mobile) ConnectivityManager.TYPE_MOBILE else ConnectivityManager.TYPE_WIFI,
-                    if (monthly) startOfMonth() else startOfDay())
+                    if (monthly) startOfMonth(c) else startOfDay())
             } catch (e: Exception) { emptyList() }
         }
     }
@@ -192,7 +195,7 @@ fun TopApps() {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(mobile, { mobile = true }, { Text("Seluler") })
             FilterChip(!mobile, { mobile = false }, { Text("Wi-Fi") })
-            FilterChip(monthly, { monthly = !monthly }, { Text("Bulan ini") })
+            FilterChip(monthly, { monthly = !monthly }, { Text("Periode ini") })
         }
         val data = list
         if (data == null) LinearProgressIndicator(Modifier.fillMaxWidth())

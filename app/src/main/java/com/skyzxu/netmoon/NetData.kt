@@ -22,9 +22,17 @@ fun startOfDay(): Long = Calendar.getInstance().apply {
     set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
 }.timeInMillis
 
-fun startOfMonth(): Long = Calendar.getInstance().apply {
-    timeInMillis = startOfDay(); set(Calendar.DAY_OF_MONTH, 1)
-}.timeInMillis
+fun startOfMonth(c: Context): Long {
+    val day = prefs(c).getInt("resetDay", 1)
+    val cal = Calendar.getInstance().apply { timeInMillis = startOfDay() }
+    fun clamp() = minOf(day, cal.getActualMaximum(Calendar.DAY_OF_MONTH))
+    if (cal.get(Calendar.DAY_OF_MONTH) < clamp()) {
+        cal.set(Calendar.DAY_OF_MONTH, 1)
+        cal.add(Calendar.MONTH, -1)
+    }
+    cal.set(Calendar.DAY_OF_MONTH, clamp())
+    return cal.timeInMillis
+}
 
 @Suppress("DEPRECATION")
 fun queryUsage(c: Context, start: Long): Usage {
@@ -42,4 +50,11 @@ fun formatBytes(bytes: Long): String {
     var i = 0
     while (v >= 1024 && i < units.lastIndex) { v /= 1024; i++ }
     return if (i == 0) "$bytes B" else String.format(Locale.US, "%.1f %s", v, units[i])
+}
+
+fun formatSpeed(c: Context, bytes: Long): String {
+    if (!prefs(c).getBoolean("mbps", false)) return "${formatBytes(bytes)}/s"
+    val bits = bytes * 8.0
+    return if (bits >= 1_000_000) String.format(Locale.US, "%.1f Mbps", bits / 1_000_000)
+    else String.format(Locale.US, "%.0f Kbps", bits / 1000)
 }
