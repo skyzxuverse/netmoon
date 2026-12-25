@@ -78,7 +78,7 @@ class SpeedService : Service() {
     private fun checkUsage() {
         if (!hasUsageAccess(this)) return
         val today = queryUsage(this, startOfDay())
-        usage = "Hari ini: Seluler ${formatBytes(today.mobile)} · Wi-Fi ${formatBytes(today.wifi)}"
+        usage = tr("Hari ini: Seluler ${formatBytes(today.mobile)} · Wi-Fi ${formatBytes(today.wifi)}", "Today: Mobile ${formatBytes(today.mobile)} · Wi-Fi ${formatBytes(today.wifi)}")
         val p = prefs(this)
         val gb = p.getString("quota", "")?.replace(',', '.')?.toDoubleOrNull() ?: return
         if (gb <= 0 || !p.getBoolean("quotaAlert", true)) return
@@ -90,8 +90,8 @@ class SpeedService : Service() {
         p.edit().putString("warned", key).apply()
         manager.notify(2, Notification.Builder(this, "quota")
             .setSmallIcon(R.drawable.ic_moon)
-            .setContentTitle("Kuota seluler sudah $level%")
-            .setContentText("Cek pemakaian di NetMoon")
+            .setContentTitle(tr("Kuota seluler sudah $level%", "Mobile data at $level%"))
+            .setContentText(tr("Cek pemakaian di NetMoon", "Check your usage in NetMoon"))
             .build())
     }
 
@@ -102,7 +102,7 @@ class SpeedService : Service() {
             if (count++ % 10 == 0) checkUsage()
             val p = prefs(this@SpeedService)
             val note = if (p.getBoolean("hideOffline", false) && !online())
-                build("Tidak ada internet", idle = true)
+                build(tr("Tidak ada internet", "No internet"), idle = true)
             else {
                 var title = "↓ ${formatSpeed(this@SpeedService, r - rx)}"
                 if (p.getBoolean("showUpload", true)) title += "   ↑ ${formatSpeed(this@SpeedService, t - tx)}"
@@ -115,6 +115,7 @@ class SpeedService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        loadLang(this)
         listOf(
             NotificationChannel("priority", "Kecepatan (prioritas)", NotificationManager.IMPORTANCE_HIGH)
                 .apply { setSound(null, null); enableVibration(false) },
@@ -122,8 +123,8 @@ class SpeedService : Service() {
             NotificationChannel("quota", "Peringatan kuota", NotificationManager.IMPORTANCE_HIGH)
         ).forEach { manager.createNotificationChannel(it) }
         if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(1, build("Mengukur..."), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        } else startForeground(1, build("Mengukur..."))
+            startForeground(1, build(tr("Mengukur...", "Measuring...")), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else startForeground(1, build(tr("Mengukur...", "Measuring...")))
         rx = TrafficStats.getTotalRxBytes()
         tx = TrafficStats.getTotalTxBytes()
         handler.removeCallbacks(tick)

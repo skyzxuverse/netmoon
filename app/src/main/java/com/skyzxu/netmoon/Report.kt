@@ -24,14 +24,14 @@ fun AccessCard() {
     val c = LocalContext.current
     ElevatedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Butuh Akses Penggunaan", style = MaterialTheme.typography.titleMedium)
-            Text("Kalau sakelarnya abu-abu (APK dipasang manual): buka Info aplikasi, menu ⋮, pilih Izinkan setelan terbatas.")
+            Text(tr("Butuh Akses Penggunaan", "Usage Access needed"), style = MaterialTheme.typography.titleMedium)
+            Text(tr("Kalau sakelarnya abu-abu (APK dipasang manual): buka Info aplikasi, menu ⋮, pilih Izinkan setelan terbatas.", "If the switch is greyed out (sideloaded APK): open App info, tap ⋮, choose Allow restricted settings."))
             OutlinedButton(onClick = {
                 c.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                     Uri.parse("package:${c.packageName}")))
-            }) { Text("Buka Info aplikasi") }
+            }) { Text(tr("Buka Info aplikasi", "Open App info")) }
             Button(onClick = { c.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }) {
-                Text("Buka Akses Penggunaan")
+                Text(tr("Buka Akses Penggunaan", "Open Usage Access"))
             }
         }
     }
@@ -55,12 +55,12 @@ fun ReportScreen() {
         set(Calendar.DAY_OF_MONTH, 1)
         add(Calendar.MONTH, offset)
     }
-    val days by produceState(emptyList<Pair<String, Usage>>(), offset) {
+    val days by produceState(emptyList<Pair<String, Usage>>(), offset, english) {
         value = emptyList()
         value = withContext(Dispatchers.IO) {
             val cal = first.clone() as Calendar
             val month = cal.get(Calendar.MONTH)
-            val format = SimpleDateFormat("d MMM", Locale("id"))
+            val format = SimpleDateFormat("d MMM", Locale(if (english) "en" else "id"))
             val list = mutableListOf<Pair<String, Usage>>()
             while (cal.get(Calendar.MONTH) == month && cal.timeInMillis <= System.currentTimeMillis()) {
                 val start = cal.timeInMillis
@@ -74,7 +74,7 @@ fun ReportScreen() {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             TextButton({ offset-- }) { Text("‹", style = MaterialTheme.typography.headlineMedium) }
-            Text(SimpleDateFormat("MMMM yyyy", Locale("id")).format(first.time),
+            Text(SimpleDateFormat("MMMM yyyy", Locale(if (english) "en" else "id")).format(first.time),
                 Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleLarge)
             TextButton({ offset++ }, enabled = offset < 0) { Text("›", style = MaterialTheme.typography.headlineMedium) }
         }
@@ -83,11 +83,11 @@ fun ReportScreen() {
             val mobile = days.sumOf { it.second.mobile }
             ElevatedCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
-                    Text("Total ${formatBytes(wifi + mobile)}", style = MaterialTheme.typography.headlineSmall)
-                    Text("Wi-Fi ${formatBytes(wifi)} · Seluler ${formatBytes(mobile)}")
+                    Text(tr("Total ${formatBytes(wifi + mobile)}", "Total ${formatBytes(wifi + mobile)}"), style = MaterialTheme.typography.headlineSmall)
+                    Text(tr("Wi-Fi ${formatBytes(wifi)} · Seluler ${formatBytes(mobile)}", "Wi-Fi ${formatBytes(wifi)} · Mobile ${formatBytes(mobile)}"))
                 }
             }
-            Line("Tanggal", "Wi-Fi", "Seluler", "Total")
+            Line(tr("Tanggal", "Date"), "Wi-Fi", tr("Seluler", "Mobile"), "Total")
             HorizontalDivider()
             LazyColumn {
                 items(days) { (date, u) ->

@@ -32,17 +32,17 @@ fun Root() {
     var tab by remember { mutableIntStateOf(0) }
     var settings by remember { mutableStateOf(false) }
     BackHandler(settings) { settings = false }
-    val tabs = listOf("Kecepatan" to Icons.Filled.Home, "Speed test" to Icons.Filled.PlayArrow,
-        "Aplikasi" to Icons.Filled.List, "Laporan" to Icons.Filled.DateRange)
+    val tabs = listOf(tr("Kecepatan", "Speed") to Icons.Filled.Home, "Speed test" to Icons.Filled.PlayArrow,
+        tr("Aplikasi", "Apps") to Icons.Filled.List, tr("Laporan", "Report") to Icons.Filled.DateRange)
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (settings) "Pengaturan" else "NetMoon") },
+                title = { Text(if (settings) tr("Pengaturan", "Settings") else "NetMoon") },
                 navigationIcon = {
-                    if (settings) IconButton({ settings = false }) { Icon(Icons.Filled.ArrowBack, "Kembali") }
+                    if (settings) IconButton({ settings = false }) { Icon(Icons.Filled.ArrowBack, tr("Kembali", "Back")) }
                 },
                 actions = {
-                    if (!settings) IconButton({ settings = true }) { Icon(Icons.Filled.Settings, "Pengaturan") }
+                    if (!settings) IconButton({ settings = true }) { Icon(Icons.Filled.Settings, tr("Pengaturan", "Settings")) }
                 })
         },
         bottomBar = {
@@ -78,7 +78,7 @@ fun NotificationSwitch() {
         if (it) start()
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("Notifikasi kecepatan", Modifier.weight(1f))
+        Text(tr("Notifikasi kecepatan", "Speed notification"), Modifier.weight(1f))
         Switch(checked = on, onCheckedChange = {
             if (!it) { c.stopService(Intent(c, SpeedService::class.java)); on = false; prefs(c).edit().putBoolean("notifOn", false).apply() }
             else if (Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -155,11 +155,11 @@ fun SpeedTest() {
                         results = results.toMutableList().also { it[i] = value }
                     }
                 } catch (e: CancellationException) { throw e
-                } catch (e: Exception) { error = "Tes gagal, cek koneksi lalu coba lagi" }
+                } catch (e: Exception) { error = tr("Tes gagal, cek koneksi lalu coba lagi", "Test failed, check your connection and retry") }
                 busy = false
             }
-        }) { Text(if (busy) "Sedang mengetes..." else "Mulai tes") }
-        Text("Satu kali tes memakai sampai sekitar 30 MB kuota.")
+        }) { Text(if (busy) tr("Sedang mengetes...", "Testing...") else tr("Mulai tes", "Start test")) }
+        Text(tr("Satu kali tes memakai sampai sekitar 30 MB kuota.", "One test uses up to about 30 MB of data."))
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
     }
 }
@@ -205,15 +205,15 @@ fun TopApps() {
         }
     }
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
-        Text("Boros kuota", style = MaterialTheme.typography.headlineMedium)
+        Text(tr("Boros kuota", "Top data users"), style = MaterialTheme.typography.headlineMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(mobile, { mobile = true }, { Text("Seluler") })
+            FilterChip(mobile, { mobile = true }, { Text(tr("Seluler", "Mobile")) })
             FilterChip(!mobile, { mobile = false }, { Text("Wi-Fi") })
-            FilterChip(monthly, { monthly = !monthly }, { Text("Periode ini") })
+            FilterChip(monthly, { monthly = !monthly }, { Text(tr("Bulan ini", "This month")) })
         }
         val data = list
         if (data == null) LinearProgressIndicator(Modifier.fillMaxWidth())
-        else if (data.isEmpty()) Text("Belum ada data. Pastikan Akses Penggunaan sudah aktif di tab Monitor.")
+        else if (data.isEmpty()) Text(tr("Belum ada data. Pastikan Akses Penggunaan sudah aktif di tab Monitor.", "No data yet. Make sure Usage Access is on."))
         else LazyColumn {
             items(data) { (name, bytes) ->
                 ListItem(headlineContent = { Text(name) }, trailingContent = { Text(formatBytes(bytes)) })

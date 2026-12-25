@@ -32,13 +32,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-private val sessionStart = TrafficStats.getTotalRxBytes() to TrafficStats.getTotalTxBytes()
-
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        sessionStart
         enableEdgeToEdge()
+        loadLang(this)
         themeMode = prefs(this).getInt("theme", 0)
         setContent {
             val dark = when (themeMode) { 1 -> false; 2 -> true; else -> isSystemInDarkTheme() }
@@ -67,8 +65,6 @@ fun App() {
     var up by remember { mutableLongStateOf(0L) }
     var history by remember { mutableStateOf(List(60) { 0L }) }
     var upHistory by remember { mutableStateOf(List(60) { 0L }) }
-    var sessionDown by remember { mutableLongStateOf(0L) }
-    var sessionUp by remember { mutableLongStateOf(0L) }
     var allowed by remember { mutableStateOf(false) }
     var today by remember { mutableStateOf(Usage()) }
     var month by remember { mutableStateOf(Usage()) }
@@ -96,8 +92,6 @@ fun App() {
                 up = (newTx - tx).coerceAtLeast(0) * 1000 / ms
                 history = history.drop(1) + down
                 upHistory = upHistory.drop(1) + up
-                sessionDown = newRx - sessionStart.first
-                sessionUp = newTx - sessionStart.second
                 rx = newRx; tx = newTx; time = now
             }
         }
@@ -112,7 +106,7 @@ fun App() {
         ElevatedCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp)) {
                 Row {
-                    listOf(Triple("↓ Unduh", down, downColor), Triple("↑ Unggah", up, upColor)).forEach {
+                    listOf(Triple(tr("↓ Unduh", "↓ Download"), down, downColor), Triple(tr("↑ Unggah", "↑ Upload"), up, upColor)).forEach {
                         Column(Modifier.weight(1f)) {
                             Text(it.first, color = it.third)
                             Text(formatSpeed(context, it.second), style = MaterialTheme.typography.headlineSmall)
@@ -124,33 +118,20 @@ fun App() {
                     SpeedGraph(history, downColor)
                     SpeedGraph(upHistory, upColor)
                 }
-                Text("Tiap garis punya skala sendiri, 60 detik terakhir", style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        ElevatedCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val total = sessionDown + sessionUp
-                Text("Sesi ini", style = MaterialTheme.typography.titleMedium)
-                Text(formatBytes(total), style = MaterialTheme.typography.headlineLarge)
-                LinearProgressIndicator(
-                    progress = { if (total > 0) sessionDown.toFloat() / total else 0f },
-                    modifier = Modifier.fillMaxWidth().height(10.dp),
-                    color = downColor, trackColor = upColor
-                )
-                Text("↓ ${formatBytes(sessionDown)}   ↑ ${formatBytes(sessionUp)}")
+                Text(tr("Tiap garis punya skala sendiri, 60 detik terakhir", "Each line has its own scale, last 60 seconds"), style = MaterialTheme.typography.bodySmall)
             }
         }
         NetworkInfoCard()
         if (!allowed) AccessCard() else {
-                UsageCard("Hari ini", today)
-                UsageCard("Periode ini", month)
+                TodayRing(today)
+                UsageCard(tr("Penggunaan bulan ini", "This month's usage"), month)
                 OutlinedTextField(
                     value = quota,
                     onValueChange = {
                         quota = it
                         prefs.edit().putString("quota", it).apply()
                     },
-                    label = { Text("Batas kuota seluler per bulan (GB)") },
+                    label = { Text(tr("Batas kuota seluler per bulan (GB)", "Monthly mobile data limit (GB)")) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -162,8 +143,8 @@ fun App() {
                         modifier = Modifier.fillMaxWidth().height(8.dp)
                     )
                     Text(
-                        if (month.mobile <= limit) "Sisa ${formatBytes(limit - month.mobile)}"
-                        else "Lewat batas ${formatBytes(month.mobile - limit)}"
+                        if (month.mobile <= limit) tr("Sisa ${formatBytes(limit - month.mobile)}", "${formatBytes(limit - month.mobile)} left")
+                        else tr("Lewat batas ${formatBytes(month.mobile - limit)}", "Over limit by ${formatBytes(month.mobile - limit)}")
                     )
                 }
         }
@@ -188,7 +169,7 @@ fun UsageCard(title: String, usage: Usage) {
         Column(Modifier.padding(20.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(formatBytes(usage.mobile + usage.wifi), style = MaterialTheme.typography.headlineLarge)
-            Text("Seluler ${formatBytes(usage.mobile)}")
+            Text(tr("Seluler ${formatBytes(usage.mobile)}", "Mobile ${formatBytes(usage.mobile)}"))
             Text("Wi-Fi ${formatBytes(usage.wifi)}")
         }
     }

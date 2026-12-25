@@ -1,6 +1,7 @@
 package com.skyzxu.netmoon
 
 import android.content.Context
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -21,37 +22,42 @@ fun SettingsScreen() {
     val c = LocalContext.current
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Tema", style = MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Sistem", "Terang", "Gelap").forEachIndexed { i, name ->
-                FilterChip(themeMode == i, {
-                    themeMode = i
-                    prefs(c).edit().putInt("theme", i).apply()
-                }, { Text(name) })
-            }
+        var theme by remember { mutableIntStateOf(themeMode) }
+        ChoiceSetting(tr("Tema", "Theme"),
+            listOf(tr("Ikuti sistem", "Follow system"), tr("Terang", "Light"), tr("Gelap", "Dark")), theme) {
+            theme = it
+            themeMode = it
+            prefs(c).edit().putInt("theme", it).apply()
         }
-        Text("Notifikasi", style = MaterialTheme.typography.titleMedium)
+        var lang by remember { mutableIntStateOf(prefs(c).getInt("lang", 0)) }
+        ChoiceSetting(tr("Bahasa", "Language"),
+            listOf(tr("Ikuti sistem", "Follow system"), "Indonesia", "English"), lang) {
+            lang = it
+            prefs(c).edit().putInt("lang", it).apply()
+            loadLang(c)
+        }
+        Text(tr("Notifikasi", "Notifications"), style = MaterialTheme.typography.titleMedium)
         NotificationSwitch()
-        PrefSwitch("Angka kecepatan di status bar", "statusNumber")
+        PrefSwitch(tr("Angka kecepatan di status bar", "Speed number in status bar"), "statusNumber")
         StatusModeItem()
-        PrefSwitch("Tampilkan upload di panel", "showUpload")
-        PrefSwitch("Pemakaian data hari ini", "showUsage")
-        PrefSwitch("Ringkas saat offline", "hideOffline", false)
-        PrefSwitch("Nyala otomatis setelah restart", "autoStart", false)
-        PrefSwitch("Satuan Mbps (bukan MB/s)", "mbps", false)
-        Text("Kuota", style = MaterialTheme.typography.titleMedium)
-        PrefSwitch("Peringatan di 80% dan 100%", "quotaAlert")
+        PrefSwitch(tr("Tampilkan upload di panel", "Show upload in panel"), "showUpload")
+        PrefSwitch(tr("Pemakaian data hari ini", "Today's data usage"), "showUsage")
+        PrefSwitch(tr("Ringkas saat offline", "Compact when offline"), "hideOffline", false)
+        PrefSwitch(tr("Nyala otomatis setelah restart", "Start after reboot"), "autoStart", false)
+        PrefSwitch(tr("Satuan Mbps (bukan MB/s)", "Use Mbps instead of MB/s"), "mbps", false)
+        Text(tr("Kuota", "Data limit"), style = MaterialTheme.typography.titleMedium)
+        PrefSwitch(tr("Peringatan di 80% dan 100%", "Warn at 80% and 100%"), "quotaAlert")
         var day by remember { mutableStateOf(prefs(c).getInt("resetDay", 1).toString()) }
         OutlinedTextField(day, {
             day = it.filter(Char::isDigit).take(2)
             day.toIntOrNull()?.takeIf { d -> d in 1..31 }?.let { d ->
                 prefs(c).edit().putInt("resetDay", d).apply()
             }
-        }, label = { Text("Tanggal reset kuota (1-31)") }, singleLine = true,
+        }, label = { Text(tr("Tanggal reset kuota (1-31)", "Limit reset day (1-31)")) }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-        Text("Peringatan kuota jalan kalau notifikasi kecepatan aktif.",
+        Text(tr("Peringatan kuota jalan kalau notifikasi kecepatan aktif.", "Warnings need the speed notification on."),
             style = MaterialTheme.typography.bodySmall)
-        Text("Pemakaian data butuh Akses Penggunaan (aktifkan di tab Monitor).",
+        Text(tr("Pemakaian data butuh Akses Penggunaan (aktifkan di tab Monitor).", "Data usage needs Usage Access."),
             style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -69,14 +75,14 @@ private fun PrefSwitch(label: String, key: String, initial: Boolean = true) {
 @Composable
 private fun StatusModeItem() {
     val c = LocalContext.current
-    val options = listOf("Download saja", "Upload saja", "Upload dan Download")
+    val options = listOf(tr("Download saja", "Download only"), tr("Upload saja", "Upload only"), tr("Upload dan Download", "Upload and download"))
     var mode by remember { mutableIntStateOf(prefs(c).getInt("statusMode", 0)) }
     var open by remember { mutableStateOf(false) }
-    OutlinedButton({ open = true }, Modifier.fillMaxWidth()) { Text("Status bar: ${options[mode]}") }
+    OutlinedButton({ open = true }, Modifier.fillMaxWidth()) { Text(tr("Status bar: ${options[mode]}", "Status bar: ${options[mode]}")) }
     if (open) AlertDialog(
         onDismissRequest = { open = false },
-        confirmButton = { TextButton({ open = false }) { Text("Batal") } },
-        title = { Text("Kecepatan di status bar") },
+        confirmButton = { TextButton({ open = false }) { Text(tr("Batal", "Cancel")) } },
+        title = { Text(tr("Kecepatan di status bar", "Status bar speed")) },
         text = {
             Column {
                 options.forEachIndexed { i, name ->
@@ -86,6 +92,32 @@ private fun StatusModeItem() {
                             prefs(c).edit().putInt("statusMode", i).apply()
                             open = false
                         })
+                        Text(name)
+                    }
+                }
+            }
+        })
+}
+
+@Composable
+private fun ChoiceSetting(title: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    ElevatedCard(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(options[selected], color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    if (open) AlertDialog(
+        onDismissRequest = { open = false },
+        confirmButton = { TextButton({ open = false }) { Text(tr("Batal", "Cancel")) } },
+        title = { Text(title) },
+        text = {
+            Column {
+                options.forEachIndexed { i, name ->
+                    Row(Modifier.fillMaxWidth().clickable { onSelect(i); open = false },
+                        verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected == i, { onSelect(i); open = false })
                         Text(name)
                     }
                 }

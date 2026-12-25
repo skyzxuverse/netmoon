@@ -58,7 +58,7 @@ fun NetworkInfoCard() {
     ElevatedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Info jaringan", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Text(tr("Info jaringan", "Network info"), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 if (busy) CircularProgressIndicator(Modifier.size(24.dp))
                 else if (lastInfo != null) IconButton(onClick = { load() }) {
                     Icon(Icons.Filled.Refresh, "Refresh")
@@ -67,12 +67,12 @@ fun NetworkInfoCard() {
             val info = lastInfo
             if (info != null) {
                 Text("IP address: ${info.ip} (${info.type})")
-                Text("Lokasi: ${info.location}")
+                Text(tr("Lokasi: ${info.location}", "Location: ${info.location}"))
                 Text("Provider: ${info.provider}")
             } else if (!busy) {
-                Button(onClick = { load() }) { Text("Cek") }
+                Button(onClick = { load() }) { Text(tr("Cek", "Check")) }
             }
-            if (error.isNotEmpty()) Text("Gagal cek: $error", color = MaterialTheme.colorScheme.error)
+            if (error.isNotEmpty()) Text(tr("Gagal cek: $error", "Check failed: $error"), color = MaterialTheme.colorScheme.error)
         }
     }
 }
