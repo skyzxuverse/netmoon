@@ -21,7 +21,6 @@ fun SettingsScreen() {
     val c = LocalContext.current
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Pengaturan", style = MaterialTheme.typography.headlineMedium)
         Text("Tema", style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("Sistem", "Terang", "Gelap").forEachIndexed { i, name ->
@@ -34,7 +33,8 @@ fun SettingsScreen() {
         Text("Notifikasi", style = MaterialTheme.typography.titleMedium)
         NotificationSwitch()
         PrefSwitch("Angka kecepatan di status bar", "statusNumber")
-        PrefSwitch("Tampilkan upload", "showUpload")
+        StatusModeItem()
+        PrefSwitch("Tampilkan upload di panel", "showUpload")
         PrefSwitch("Pemakaian data hari ini", "showUsage")
         PrefSwitch("Ringkas saat offline", "hideOffline", false)
         PrefSwitch("Nyala otomatis setelah restart", "autoStart", false)
@@ -64,4 +64,31 @@ private fun PrefSwitch(label: String, key: String, initial: Boolean = true) {
         Text(label, Modifier.weight(1f))
         Switch(on, { on = it; prefs(c).edit().putBoolean(key, it).apply() })
     }
+}
+
+@Composable
+private fun StatusModeItem() {
+    val c = LocalContext.current
+    val options = listOf("Download saja", "Upload saja", "Upload dan Download")
+    var mode by remember { mutableIntStateOf(prefs(c).getInt("statusMode", 0)) }
+    var open by remember { mutableStateOf(false) }
+    OutlinedButton({ open = true }, Modifier.fillMaxWidth()) { Text("Status bar: ${options[mode]}") }
+    if (open) AlertDialog(
+        onDismissRequest = { open = false },
+        confirmButton = { TextButton({ open = false }) { Text("Batal") } },
+        title = { Text("Kecepatan di status bar") },
+        text = {
+            Column {
+                options.forEachIndexed { i, name ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(mode == i, {
+                            mode = i
+                            prefs(c).edit().putInt("statusMode", i).apply()
+                            open = false
+                        })
+                        Text(name)
+                    }
+                }
+            }
+        })
 }

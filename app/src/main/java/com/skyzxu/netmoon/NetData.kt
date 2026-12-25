@@ -35,10 +35,10 @@ fun startOfMonth(c: Context): Long {
 }
 
 @Suppress("DEPRECATION")
-fun queryUsage(c: Context, start: Long): Usage {
+fun queryUsage(c: Context, start: Long, end: Long = System.currentTimeMillis()): Usage {
     val stats = c.getSystemService(NetworkStatsManager::class.java)
     fun total(type: Int): Long = try {
-        val b = stats.querySummaryForDevice(type, null, start, System.currentTimeMillis())
+        val b = stats.querySummaryForDevice(type, null, start, end)
         b.rxBytes + b.txBytes
     } catch (e: Exception) { 0L }
     return Usage(total(ConnectivityManager.TYPE_MOBILE), total(ConnectivityManager.TYPE_WIFI))

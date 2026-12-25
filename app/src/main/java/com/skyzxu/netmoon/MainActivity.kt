@@ -32,9 +32,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
+private val sessionStart = TrafficStats.getTotalRxBytes() to TrafficStats.getTotalTxBytes()
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        sessionStart
         enableEdgeToEdge()
         themeMode = prefs(this).getInt("theme", 0)
         setContent {
@@ -50,7 +53,7 @@ class MainActivity : ComponentActivity() {
                 dark -> darkColorScheme()
                 else -> lightColorScheme()
             }
-            MaterialTheme(colorScheme = colors, typography = appTypography(this)) { Root() }
+            MaterialTheme(colorScheme = colors) { Root() }
         }
     }
 }
@@ -63,6 +66,9 @@ fun App() {
     var down by remember { mutableLongStateOf(0L) }
     var up by remember { mutableLongStateOf(0L) }
     var history by remember { mutableStateOf(List(60) { 0L }) }
+    var upHistory by remember { mutableStateOf(List(60) { 0L }) }
+    var sessionDown by remember { mutableLongStateOf(0L) }
+    var sessionUp by remember { mutableLongStateOf(0L) }
     var allowed by remember { mutableStateOf(false) }
     var today by remember { mutableStateOf(Usage()) }
     var month by remember { mutableStateOf(Usage()) }
@@ -89,36 +95,53 @@ fun App() {
                 down = (newRx - rx).coerceAtLeast(0) * 1000 / ms
                 up = (newTx - tx).coerceAtLeast(0) * 1000 / ms
                 history = history.drop(1) + down
+                upHistory = upHistory.drop(1) + up
+                sessionDown = newRx - sessionStart.first
+                sessionUp = newTx - sessionStart.second
                 rx = newRx; tx = newTx; time = now
             }
         }
     }
 
-    Scaffold { pad ->
-        Column(
-            Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Text("NetMoon", style = MaterialTheme.typography.headlineMedium)
-            ElevatedCard(
-                Modifier.fillMaxWidth(),
-                colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-            ) {
-                Column(Modifier.padding(20.dp)) {
-                    Text("Download")
-                    Text("${formatSpeed(context, down)}", style = MaterialTheme.typography.displayMedium)
-                    Text("Upload ${formatSpeed(context, up)}", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(16.dp))
-                    SpeedGraph(history)
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        val downColor = MaterialTheme.colorScheme.primary
+        val upColor = MaterialTheme.colorScheme.tertiary
+        ElevatedCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(20.dp)) {
+                Row {
+                    listOf(Triple("↓ Unduh", down, downColor), Triple("↑ Unggah", up, upColor)).forEach {
+                        Column(Modifier.weight(1f)) {
+                            Text(it.first, color = it.third)
+                            Text(formatSpeed(context, it.second), style = MaterialTheme.typography.headlineSmall)
+                        }
+                    }
                 }
+                Spacer(Modifier.height(16.dp))
+                Box {
+                    SpeedGraph(history, downColor)
+                    SpeedGraph(upHistory, upColor)
+                }
+                Text("Tiap garis punya skala sendiri, 60 detik terakhir", style = MaterialTheme.typography.bodySmall)
             }
-            NetworkInfoCard()
-            if (!allowed) {
-                Text("Untuk melihat pemakaian kuota, aktifkan Akses Penggunaan buat NetMoon.")
-                Button(onClick = {
-                    context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-                }) { Text("Buka pengaturan") }
-            } else {
+        }
+        ElevatedCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val total = sessionDown + sessionUp
+                Text("Sesi ini", style = MaterialTheme.typography.titleMedium)
+                Text(formatBytes(total), style = MaterialTheme.typography.headlineLarge)
+                LinearProgressIndicator(
+                    progress = { if (total > 0) sessionDown.toFloat() / total else 0f },
+                    modifier = Modifier.fillMaxWidth().height(10.dp),
+                    color = downColor, trackColor = upColor
+                )
+                Text("↓ ${formatBytes(sessionDown)}   ↑ ${formatBytes(sessionUp)}")
+            }
+        }
+        NetworkInfoCard()
+        if (!allowed) AccessCard() else {
                 UsageCard("Hari ini", today)
                 UsageCard("Periode ini", month)
                 OutlinedTextField(
@@ -143,15 +166,13 @@ fun App() {
                         else "Lewat batas ${formatBytes(month.mobile - limit)}"
                     )
                 }
-            }
         }
     }
 }
 
 @Composable
-fun SpeedGraph(values: List<Long>) {
-    val color = MaterialTheme.colorScheme.primary
-    Canvas(Modifier.fillMaxWidth().height(80.dp)) {
+fun SpeedGraph(values: List<Long>, color: androidx.compose.ui.graphics.Color) {
+    Canvas(Modifier.fillMaxWidth().height(100.dp)) {
         val max = values.max().coerceAtLeast(1024).toFloat()
         val step = size.width / (values.size - 1)
         fun point(i: Int) = Offset(i * step, size.height * (1 - values[i] / max))

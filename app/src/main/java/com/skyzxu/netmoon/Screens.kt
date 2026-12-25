@@ -8,6 +8,7 @@ import android.content.Intent
 import android.net.ConnectivityManager
 import android.os.Build
 import android.os.SystemClock
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -25,26 +26,40 @@ import kotlinx.coroutines.*
 import java.net.HttpURLConnection
 import java.net.URL
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Root() {
     var tab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Monitor" to Icons.Filled.Home, "Speed test" to Icons.Filled.PlayArrow,
-        "Aplikasi" to Icons.Filled.List,
-        "Pengaturan" to Icons.Filled.Settings)
-    Scaffold(bottomBar = {
-        NavigationBar {
-            tabs.forEachIndexed { i, (name, icon) ->
-                NavigationBarItem(selected = tab == i, onClick = { tab = i },
-                    icon = { Icon(icon, null) }, label = { Text(name) })
+    var settings by remember { mutableStateOf(false) }
+    BackHandler(settings) { settings = false }
+    val tabs = listOf("Kecepatan" to Icons.Filled.Home, "Speed test" to Icons.Filled.PlayArrow,
+        "Aplikasi" to Icons.Filled.List, "Laporan" to Icons.Filled.DateRange)
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(if (settings) "Pengaturan" else "NetMoon") },
+                navigationIcon = {
+                    if (settings) IconButton({ settings = false }) { Icon(Icons.Filled.ArrowBack, "Kembali") }
+                },
+                actions = {
+                    if (!settings) IconButton({ settings = true }) { Icon(Icons.Filled.Settings, "Pengaturan") }
+                })
+        },
+        bottomBar = {
+            if (!settings) NavigationBar {
+                tabs.forEachIndexed { i, (name, icon) ->
+                    NavigationBarItem(selected = tab == i, onClick = { tab = i },
+                        icon = { Icon(icon, null) }, label = { Text(name) })
+                }
             }
         }
-    }) { pad ->
+    ) { pad ->
         Box(Modifier.padding(pad).consumeWindowInsets(pad)) {
-            when (tab) {
+            if (settings) SettingsScreen() else when (tab) {
                 0 -> App()
                 1 -> SpeedTest()
                 2 -> TopApps()
-                else -> SettingsScreen()
+                else -> ReportScreen()
             }
         }
     }
@@ -123,7 +138,6 @@ fun SpeedTest() {
     var error by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("Speed test", style = MaterialTheme.typography.headlineMedium)
         listOf("Ping", "Download", "Upload").forEachIndexed { i, name ->
             ElevatedCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp)) {

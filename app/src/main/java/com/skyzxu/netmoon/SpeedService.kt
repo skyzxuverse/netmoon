@@ -36,9 +36,16 @@ class SpeedService : Service() {
             ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
     }
 
-    private fun speedIcon(speed: Long): Icon {
-        val (number, unit) = formatSpeed(this, speed).split(" ")
-        val short = if (number.length > 3) number.substringBefore(".") else number
+    private fun speedIcon(down: Long, up: Long): Icon {
+        fun split(v: Long): Pair<String, String> {
+            val (n, unit) = formatSpeed(this, v).split(" ")
+            return (if (n.length > 3) n.substringBefore(".") else n) to unit
+        }
+        val mode = prefs(this).getInt("statusMode", 0)
+        val lines = if (mode == 2) listOf(up, down).mapIndexed { i, v ->
+            val (n, unit) = split(v)
+            (if (i == 0) "↑" else "↓") + n + unit.take(1)
+        } else split(if (mode == 1) up else down).toList()
         val bmp = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
@@ -46,22 +53,23 @@ class SpeedService : Service() {
             typeface = Typeface.DEFAULT_BOLD
         }
         val canvas = Canvas(bmp)
-        paint.textSize = if (short.length > 3) 44f else 56f
-        canvas.drawText(short, 48f, 52f, paint)
-        paint.textSize = 34f
-        canvas.drawText(unit, 48f, 92f, paint)
+        lines.forEachIndexed { i, line ->
+            paint.textSize = if (i == 0 && mode != 2) 56f else 40f
+            paint.textScaleX = minOf(1f, 96f / paint.measureText(line))
+            canvas.drawText(line, 48f, if (i == 0) 48f else 90f, paint)
+        }
         return Icon.createWithBitmap(bmp)
     }
 
-    private fun build(title: String, speed: Long = 0, idle: Boolean = false): Notification {
+    private fun build(title: String, speed: Long = 0, upload: Long = 0, idle: Boolean = false): Notification {
         val p = prefs(this)
-        val b = Notification.Builder(this, if (idle) "idle" else "speed")
+        val b = Notification.Builder(this, if (idle) "idle" else "priority")
             .setContentTitle(title)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(PendingIntent.getActivity(this, 0,
                 Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
-        if (!idle && p.getBoolean("statusNumber", true)) b.setSmallIcon(speedIcon(speed))
+        if (!idle && p.getBoolean("statusNumber", true)) b.setSmallIcon(speedIcon(speed, upload))
         else b.setSmallIcon(R.drawable.ic_moon)
         if (p.getBoolean("showUsage", true) && usage.isNotEmpty()) b.setContentText(usage)
         return b.build()
@@ -98,7 +106,7 @@ class SpeedService : Service() {
             else {
                 var title = "↓ ${formatSpeed(this@SpeedService, r - rx)}"
                 if (p.getBoolean("showUpload", true)) title += "   ↑ ${formatSpeed(this@SpeedService, t - tx)}"
-                build(title, r - rx)
+                build(title, r - rx, t - tx)
             }
             manager.notify(1, note)
             rx = r; tx = t
@@ -108,7 +116,8 @@ class SpeedService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         listOf(
-            NotificationChannel("speed", "Kecepatan", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel("priority", "Kecepatan (prioritas)", NotificationManager.IMPORTANCE_HIGH)
+                .apply { setSound(null, null); enableVibration(false) },
             NotificationChannel("idle", "Saat offline", NotificationManager.IMPORTANCE_MIN),
             NotificationChannel("quota", "Peringatan kuota", NotificationManager.IMPORTANCE_HIGH)
         ).forEach { manager.createNotificationChannel(it) }
